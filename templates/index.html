@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PSK Lab：用 Python 驱动的交互式 PSK 调制解调仿真实验台，在实时示波器与联动图表中观察 BPSK、QPSK 与 8PSK 的星座图、波形、频谱与误码率。">
+  <meta name="theme-color" content="#0f2a25">
+  <title>PSK Lab · 调制解调仿真实验台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23c15428'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='8' r='2.6' fill='%23ffe0a8'/%3E%3Ccircle cx='23' cy='20' r='2.2' fill='%23ffd0dd'/%3E%3Ccircle cx='9' cy='20' r='2.2' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/studio.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#workbench">跳到仿真实验台</a>
+
+  <div class="app-shell" id="appShell">
+    <!-- ============================== 侧栏 ============================== -->
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <a href="#overview" class="brand" aria-label="PSK Lab 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect x="1" y="1" width="38" height="38" rx="12" fill="url(#brandGrad)"/>
+            <circle cx="20" cy="20" r="11.5" stroke="white" stroke-opacity=".42" stroke-width="1.4" stroke-dasharray="2.5 3.5"/>
+            <circle cx="20" cy="8.5" r="3.2" fill="#FFE3A9"/>
+            <circle cx="29.85" cy="25.75" r="2.6" fill="#FFD0DD"/>
+            <circle cx="10.15" cy="25.75" r="2.6" fill="white"/>
+            <path d="M20 20 20 8.5M20 20l9.85 5.75M20 20l-9.85 5.75" stroke="white" stroke-width="1.3" stroke-opacity=".85"/>
+            <circle cx="20" cy="20" r="2" fill="white"/>
+            <defs>
+              <linearGradient id="brandGrad" x1="1" y1="1" x2="39" y2="39" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#de6635"/><stop offset="1" stop-color="#b3496e"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>PSK <em>Lab</em></strong>
+          <small>通信仿真实验台</small>
+        </span>
+      </a>
+
+      <div class="side-label">工作空间</div>
+      <nav class="side-nav" aria-label="页面章节">
+        <a class="side-link is-active" href="#overview" data-section-link="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+          <span>总览</span>
+        </a>
+        <a class="side-link" href="#workbench" data-section-link="workbench">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3.5l2-5 3.5 11 2.5-8 1.8 2h4.7"/><circle cx="19.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <span>仿真实验台</span>
+          <span class="side-pill">LIVE</span>
+        </a>
+        <a class="side-link" href="#constellation" data-section-link="constellation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="7" r="1.8" fill="currentColor" stroke="none"/><circle cx="16.4" cy="14.5" r="1.8" fill="currentColor" stroke="none"/><circle cx="7.6" cy="14.5" r="1.8" fill="currentColor" stroke="none"/></svg>
+          <span>星座图鉴</span>
+        </a>
+        <a class="side-link" href="#theory" data-section-link="theory">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v15H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 20.5A2.5 2.5 0 0 1 7 18h12.5v3H7a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8.5 7.5h6M8.5 11h4"/></svg>
+          <span>原理课堂</span>
+        </a>
+        <button class="side-link" type="button" id="sideHistory" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg>
+          <span>实验记录</span>
+          <span class="side-count" id="sideHistoryCount">0</span>
+        </button>
+      </nav>
+
+      <div class="side-spacer"></div>
+
+      <div class="engine-card">
+        <div class="engine-card-top">
+          <span class="engine-dot" aria-hidden="true"></span>
+          <span>Python 仿真引擎</span>
+          <span class="engine-online">在线</span>
+        </div>
+        <p>NumPy 数值计算 · Flask 接口<br>真实运行，不是预设演示。</p>
+        <div class="engine-meta">
+          <span>64</span> 采样 / 符号
+          <i aria-hidden="true"></i>
+          <span>Es/N<sub>0</sub></span> 高斯信道
+        </div>
+        <button class="engine-source" type="button" id="openSourceSide">
+          <span>查看 Python 源码</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <p class="side-footnote">PSK Lab <span>v1.0</span> · 通信原理可视化</p>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- ============================== 主区域 ============================== -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu" type="button" id="mobileMenu" aria-label="打开导航" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          </button>
+          <nav class="breadcrumb" aria-label="面包屑">
+            <span>PSK Lab</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            <strong id="crumbCurrent">总览</strong>
+          </nav>
+        </div>
+        <div class="topbar-actions">
+          <span class="live-chip"><i aria-hidden="true"></i>Python 引擎在线</span>
+          <button class="btn btn-ghost btn-sm source-top-btn" type="button" id="openSourceTop" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-4 5 4 5M16 7l4 5-4 5M13.5 4.5l-3 15"/></svg>
+            <span>源码</span>
+          </button>
+          <button class="btn btn-soft btn-sm" type="button" id="openHistory" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg>
+            实验记录
+            <span class="count-badge" id="historyCount">0</span>
+          </button>
+          <button class="btn btn-dark btn-sm" type="button" id="exportReport">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15"/></svg>
+            <span>下载报告</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- ============================== HERO ============================== -->
+        <section class="hero reveal" id="overview" data-section="overview" aria-labelledby="heroTitle">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>PSK MODULATION LAB <i></i> 调制解调仿真</div>
+            <h1 id="heroTitle">让每一个相位，<br><span class="grad-text">都清晰可见。</span></h1>
+            <p class="hero-lead">从比特到载波，从噪声到判决。一套真实运行的 Python 仿真引擎，一台持续流动的实时示波器，让 PSK 的每一个环节清晰可见。</p>
+            <div class="hero-actions">
+              <a href="#workbench" class="btn btn-primary btn-lg">
+                开始仿真
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+              <a href="#theory" class="btn btn-ghost btn-lg">
+                <span class="play-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 6.5v11l9-5.5z"/></svg></span>
+                先看懂原理
+              </a>
+            </div>
+            <dl class="hero-stats">
+              <div><dt><strong>3</strong><span>种</span></dt><dd>PSK 调制方案</dd></div>
+              <div><dt><strong>6</strong><span>步</span></dt><dd>完整信号链路</dd></div>
+              <div><dt><strong>4</strong><span>张</span></dt><dd>实时分析图表</dd></div>
+            </dl>
+          </div>
+
+          <div class="hero-visual" aria-label="动态星座示意图">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <div class="hero-ring ring-a" aria-hidden="true"></div>
+            <div class="hero-ring ring-b" aria-hidden="true"></div>
+            <canvas id="heroConstellation" role="img" aria-label="随时间旋转、带噪声抖动的 PSK 星座示意图"></canvas>
+            <div class="float-chip chip-top">
+              <span class="pulse-ring" aria-hidden="true"></span>
+              <span><small>当前调制</small><b>QPSK</b></span>
+            </div>
+            <div class="float-chip chip-mid">
+              <span class="chip-dot teal" aria-hidden="true"></span>
+              <span><small>实时星座</small><b>2 bit / 符号</b></span>
+            </div>
+            <div class="float-chip chip-low">
+              <span class="chip-dot pink" aria-hidden="true"></span>
+              <span><small>信号质量</small><b id="heroQuality">噪声适中</b></span>
+            </div>
+            <span class="hero-axis axis-i" aria-hidden="true">I</span>
+            <span class="hero-axis axis-q" aria-hidden="true">Q</span>
+          </div>
+        </section>
+
+        <!-- ============================== WORKBENCH ============================== -->
+        <section class="section workbench reveal" id="workbench" data-section="workbench" aria-labelledby="workbenchTitle">
+          <header class="section-head">
+            <div>
+              <span class="kicker">01 · WORKBENCH</span>
+              <h2 id="workbenchTitle">仿真实验台</h2>
+              <p>调参即所得：拖动滑块或切换调制，Python 引擎即时重算，波形持续流动，星座逐符号点亮。</p>
+            </div>
+            <div class="section-meta" aria-label="当前理论基准参数">
+              <span>纯理论基准</span>
+              <b id="metaEbN0">Es/N<sub>0</sub> 9.0 dB → Eb/N<sub>0</sub> 6.0 dB</b>
+            </div>
+          </header>
+
+          <div class="workbench-grid">
+            <!-- 参数面板 -->
+            <aside class="control-card" aria-label="仿真参数">
+              <div class="control-head">
+                <h3>实验参数</h3>
+                <span class="control-badge" id="liveBadge" data-state="idle"><i aria-hidden="true"></i><span id="liveBadgeText">正在启动</span></span>
+              </div>
+
+              <div class="form-block form-mod">
+                <span class="form-label" id="modLabel">调制方式 <small>Modulation</small></span>
+                <div class="mod-selector" id="modSelector" role="radiogroup" aria-labelledby="modLabel">
+                  <button class="mod-option" type="button" role="radio" aria-checked="false" data-modulation="BPSK">
+                    <span class="mod-dot" aria-hidden="true"></span><strong>BPSK</strong><small>1 bit/符号</small>
+                  </button>
+                  <button class="mod-option is-active" type="button" role="radio" aria-checked="true" data-modulation="QPSK">
+                    <span class="mod-dot" aria-hidden="true"></span><strong>QPSK</strong><small>2 bit/符号</small>
+                  </button>
+                  <button class="mod-option" type="button" role="radio" aria-checked="false" data-modulation="8PSK">
+                    <span class="mod-dot" aria-hidden="true"></span><strong>8PSK</strong><small>3 bit/符号</small>
+                  </button>
+                </div>
+                <p class="scheme-summary" id="schemeSummary">四相相移键控：每个符号携带 2 bit，在可靠性与效率之间取得平衡。</p>
+              </div>
+
+              <div class="form-block form-bits">
+                <div class="label-row">
+                  <label class="form-label" for="bitsInput">输入比特流 <small>Bits</small></label>
+                  <button class="mini-btn" type="button" id="randomBits">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/></svg>
+                    随机比特
+                  </button>
+                </div>
+                <div class="bits-wrap">
+                  <input id="bitsInput" name="bits" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="96" value="101101001011011010010111" aria-describedby="bitsHint bitsError">
+                  <span id="bitCount">24 bits</span>
+                </div>
+                <p class="form-hint" id="bitsHint">仅支持 0 / 1，最多 96 位；不足一个符号时自动在末尾补 0。</p>
+                <p class="form-error" id="bitsError" role="alert" hidden></p>
+              </div>
+
+              <div class="form-block form-snr">
+                <div class="label-row">
+                  <label class="form-label" for="snrRange">信道信噪比 <small>Es/N<sub>0</sub></small></label>
+                  <output class="value-chip" id="snrValue" for="snrRange">9.0 dB</output>
+                </div>
+                <input class="range" id="snrRange" name="snr" type="range" min="-4" max="24" step="0.5" value="9" aria-describedby="qualityHint">
+                <div class="range-ticks" aria-hidden="true"><span>-4 dB · 恶劣</span><span>10</span><span>24 dB · 理想</span></div>
+                <div class="quality-box">
+                  <div class="quality-head"><span>信号质量</span><b id="qualityLabel">良好</b></div>
+                  <div class="quality-track" role="presentation"><span id="qualityFill"></span></div>
+                  <p id="qualityHint">噪声适中：星座点开始扩散，但判决边界仍然清晰。</p>
+                </div>
+              </div>
+
+              <div class="form-block form-carrier">
+                <div class="label-row">
+                  <label class="form-label" for="carrierRange">载波频率比 <small>f<sub>c</sub> / R<sub>s</sub></small></label>
+                  <output class="value-chip" id="carrierValue" for="carrierRange">4 ×</output>
+                </div>
+                <input class="range range-carrier" id="carrierRange" name="carrier" type="range" min="2" max="8" step="1" value="4" aria-describedby="carrierHint">
+                <div class="range-ticks" aria-hidden="true"><span>2 周期 / 符号</span><span>8</span></div>
+                <p class="form-hint" id="carrierHint">每个符号周期包含的载波周期数，直接影响时域波形的疏密。</p>
+              </div>
+
+              <div class="preset-block">
+                <span class="form-label">快捷预设 <small>Presets</small></span>
+                <div class="preset-row">
+                  <button class="preset-chip" type="button" data-preset="clear"><i class="preset-dot green" aria-hidden="true"></i>晴朗信道</button>
+                  <button class="preset-chip" type="button" data-preset="edge"><i class="preset-dot amber" aria-hidden="true"></i>噪声边缘</button>
+                  <button class="preset-chip" type="button" data-preset="deep"><i class="preset-dot blue" aria-hidden="true"></i>深空遥测</button>
+                </div>
+              </div>
+
+              <div class="live-actions" aria-label="实时演示控制">
+                <button class="btn live-toggle" type="button" id="togglePlayback" aria-pressed="true">
+                  <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+                  <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z"/></svg>
+                  <span id="playbackLabel">暂停</span>
+                </button>
+                <button class="btn live-reset" type="button" id="resetSim">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>
+                  <span>重置</span>
+                </button>
+              </div>
+
+              <button class="btn btn-soft btn-block btn-run" type="button" id="runSim">
+                <span class="run-spinner" aria-hidden="true"></span>
+                <span id="runLabel">重新采样</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>
+              </button>
+              <p class="control-foot">参数改变即自动更新；“重新采样”会换一组独立噪声。</p>
+            </aside>
+
+            <!-- 结果区域 -->
+            <div class="results" aria-live="polite" aria-busy="false" id="results">
+              <div class="results-loading" id="resultsLoading" hidden>
+                <div class="loader-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div><strong>Python 引擎正在计算…</strong><span>调制 · AWGN 信道 · 相干解调 · 判决</span></div>
+              </div>
+
+              <div class="results-inner" id="resultsInner">
+                <article class="chart-card chart-wave" id="chart-wave">
+                  <header class="chart-head scope-head">
+                    <div class="chart-title-group">
+                      <div class="scope-overline"><span class="scope-led" aria-hidden="true"></span>REALTIME OSCILLOSCOPE · CH1 / CH2</div>
+                      <h3>实时示波器 <small>持续滚动</small></h3>
+                      <p>接收与发送的通带信号叠加对比 · <b>6</b> 符号窗口循环流动</p>
+                    </div>
+                    <div class="scope-aside">
+                      <div class="legend" aria-label="示波器通道图例">
+                        <span class="scope-ch ch1"><i class="dot-tx"></i>CH1 发送 s(t)</span>
+                        <span class="scope-ch ch2"><i class="dot-rx"></i>CH2 接收 r(t)</span>
+                      </div>
+                      <div class="scope-readout" id="scopeReadout" aria-live="off"><i aria-hidden="true"></i><span id="scopeReadoutText">等待仿真信号…</span></div>
+                    </div>
+                  </header>
+                  <div class="canvas-frame waveform-frame">
+                    <canvas id="waveformCanvas" role="img" aria-label="发送与接收通带信号随时间的实时滚动波形，背景按符号周期分段"></canvas>
+                  </div>
+                  <footer class="chart-foot" id="waveformFoot">显示前 0 个符号 · 每符号 64 个采样点。</footer>
+                </article>
+
+                <article class="chain-card">
+                  <div class="card-head">
+                    <div><h3>信号链路</h3><p>一次仿真走过的六个环节</p></div>
+                    <span class="chain-status" id="chainStatus">等待运行</span>
+                  </div>
+                  <ol class="chain" id="signalChain">
+                    <li class="chain-step">
+                      <span class="chain-num">01</span>
+                      <div><h4>比特分组</h4><span>每 k bit 一组</span></div>
+                    </li>
+                    <li class="chain-step">
+                      <span class="chain-num">02</span>
+                      <div><h4>格雷映射</h4><span>标签 → 相位索引</span></div>
+                    </li>
+                    <li class="chain-step">
+                      <span class="chain-num">03</span>
+                      <div><h4>星座调制</h4><span>d = e<sup>j2πm/M</sup></span></div>
+                    </li>
+                    <li class="chain-step">
+                      <span class="chain-num">04</span>
+                      <div><h4>载波搬移</h4><span>Re{d(t)·e<sup>j2πf<sub>c</sub>t</sup>}</span></div>
+                    </li>
+                    <li class="chain-step chain-step-channel">
+                      <span class="chain-num">05</span>
+                      <div><h4>AWGN 信道</h4><span>r(t) = s(t) + n(t)</span></div>
+                    </li>
+                    <li class="chain-step">
+                      <span class="chain-num">06</span>
+                      <div><h4>相干解调</h4><span>相关器 + 最小距离</span></div>
+                    </li>
+                  </ol>
+                </article>
+
+                <div class="kpi-grid" aria-label="关键性能指标">
+                  <article class="kpi-card kpi-ber" data-chart-target="chart-ber" tabindex="0" role="link" title="悬停高亮，点击定位到误比特率曲线">
+                    <div class="kpi-top"><span>实测误比特率</span><small>BER</small></div>
+                    <strong id="kpiBer">— —</strong>
+                    <p id="kpiBerNote">等待仿真</p>
+                    <i class="kpi-deco" aria-hidden="true"></i>
+                  </article>
+                  <article class="kpi-card kpi-ser" data-chart-target="chart-constellation" tabindex="0" role="link" title="悬停高亮，点击定位到星座图">
+                    <div class="kpi-top"><span>实测误符号率</span><small>SER</small></div>
+                    <strong id="kpiSer">— —</strong>
+                    <p id="kpiSerNote">等待仿真</p>
+                    <i class="kpi-deco" aria-hidden="true"></i>
+                  </article>
+                  <article class="kpi-card kpi-theory" data-chart-target="chart-ber" tabindex="0" role="link" title="悬停高亮，点击定位到误比特率曲线">
+                    <div class="kpi-top"><span>理论误比特率</span><small>UNION BOUND</small></div>
+                    <strong id="kpiTheory">— —</strong>
+                    <p id="kpiTheoryNote">等待仿真</p>
+                    <i class="kpi-deco" aria-hidden="true"></i>
+                  </article>
+                  <article class="kpi-card kpi-errors" data-chart-target="symbolTableCard" tabindex="0" role="link" title="悬停高亮，点击定位到逐符号判决记录">
+                    <div class="kpi-top"><span>误比特 / 总比特</span><small>ERRORS</small></div>
+                    <strong id="kpiErrors">— —</strong>
+                    <p id="kpiErrorsNote">等待仿真</p>
+                    <i class="kpi-deco" aria-hidden="true"></i>
+                  </article>
+                </div>
+
+                <article class="probe-panel" id="probePanel" aria-label="图表联动探针">
+                  <div class="probe-lead">
+                    <span class="probe-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5"/><path d="M13.5 10.5a4 4 0 0 0-5.66 0l-3 3a4 4 0 1 0 5.66 5.66l1.5-1.5"/></svg>
+                    </span>
+                    <div><span class="probe-kicker">LINKED PROBE</span><strong>图表联动探针</strong></div>
+                  </div>
+                  <div class="probe-content" id="probeContent" aria-live="polite" aria-atomic="true">
+                    <p class="probe-idle">图表会持续自行演示；悬停或点击星座点、波形、频谱、BER 曲线或判决表的任意一行，图形与数值会同步高亮。</p>
+                  </div>
+                  <button class="probe-clear" type="button" id="probeClear" hidden>取消固定</button>
+                </article>
+
+                <div class="chart-grid">
+                  <article class="chart-card chart-constellation" id="chart-constellation">
+                    <header class="chart-head">
+                      <div><h3>星座图 <small>实时扫描</small></h3><p>逐符号点亮当前样本 · I/Q 复平面上的理想点、噪声云与判决点</p></div>
+                      <div class="legend" aria-label="图例">
+                        <span><i class="dot-ring"></i>理想点</span>
+                        <span><i class="dot-cloud"></i>噪声云</span>
+                        <span><i class="dot-decision"></i>判决点</span>
+                      </div>
+                    </header>
+                    <div class="canvas-frame constellation-frame">
+                      <canvas id="constellationCanvas" role="img" aria-label="接收信号的星座图，包含理想星座点、接收样本云和判决结果"></canvas>
+                    </div>
+                    <footer class="chart-foot" id="constellationFoot">理想星座点位于单位圆上，平均每符号能量 Es = 1。</footer>
+                  </article>
+
+                  <article class="chart-card chart-spectrum" id="chart-spectrum">
+                    <header class="chart-head">
+                      <div><h3>发送信号频谱 <small>动态扫描</small></h3><p>Hann 窗单边幅度谱（归一化 dB） · 青光标记扫过频点</p></div>
+                      <div class="legend" aria-label="图例">
+                        <span><i class="dot-tx"></i>发送信号</span>
+                        <span><i class="dot-carrier"></i>载波位置</span>
+                      </div>
+                    </header>
+                    <div class="canvas-frame spectrum-frame">
+                      <canvas id="spectrumCanvas" role="img" aria-label="发送信号的频谱，主峰位于载波频率处"></canvas>
+                    </div>
+                    <footer class="chart-foot" id="spectrumFoot">矩形脉冲的 sinc 旁瓣由 Hann 窗平滑，峰值位于载波频率附近。</footer>
+                  </article>
+
+                  <article class="chart-card chart-ber" id="chart-ber">
+                    <header class="chart-head">
+                      <div><h3>误比特率曲线 <small>实测点呼吸</small></h3><p>单次实测点与理论联合界对比 · 高亮标记随帧脉动</p></div>
+                      <div class="legend" aria-label="图例">
+                        <span><i class="line solid"></i>理论曲线</span>
+                        <span><i class="dot-measured"></i>本次实测</span>
+                      </div>
+                    </header>
+                    <div class="canvas-frame ber-frame">
+                      <canvas id="berCanvas" role="img" aria-label="BPSK、QPSK、8PSK 的误比特率理论曲线，并标注本次实测点"></canvas>
+                    </div>
+                    <footer class="chart-foot">横轴 Es/N0 (dB) · 纵轴 BER（对数刻度）· 当前调制方式加粗显示。</footer>
+                  </article>
+                </div>
+
+                <article class="table-card" id="symbolTableCard">
+                  <div class="card-head table-head">
+                    <div><h3>逐符号判决记录</h3><p id="tableNote">展示前 0 个符号的发送比特、接收比特与相位</p></div>
+                    <div class="table-legend"><span><i class="status-dot ok"></i>判决正确</span><span><i class="status-dot bad"></i>存在误码</span></div>
+                  </div>
+                  <div class="table-scroll">
+                    <table class="symbol-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">#</th>
+                          <th scope="col">发送比特</th>
+                          <th scope="col">接收比特</th>
+                          <th scope="col">发送相位</th>
+                          <th scope="col">接收相位</th>
+                          <th scope="col">判决</th>
+                        </tr>
+                      </thead>
+                      <tbody id="symbolTableBody">
+                        <tr class="table-empty"><td colspan="6">运行一次仿真，这里会列出每个符号的判决详情。</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="output-row">
+                    <div class="output-label"><span>判决输出比特流</span><small>接收端恢复结果</small></div>
+                    <code id="bitsOut">—</code>
+                    <button class="mini-btn" type="button" id="copyBits" disabled>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="3"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg>
+                      复制
+                    </button>
+                  </div>
+                </article>
+
+                <p class="results-note">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg>
+                  <span>每次运行都会生成新的独立噪声样本。理论上 BER 为长序列统计值，短比特流下的单次实测可能在 0 与理论值之间明显波动，这是蒙特卡洛估计的正常现象。</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================== 星座图鉴 ============================== -->
+        <section class="section gallery reveal" id="constellation" data-section="constellation" aria-labelledby="galleryTitle">
+          <header class="section-head">
+            <div>
+              <span class="kicker">02 · CONSTELLATIONS</span>
+              <h2 id="galleryTitle">三种相位，三种取舍</h2>
+              <p>星座点之间的最小距离决定抗噪能力；点越密，每个符号携带的比特越多，对噪声也越敏感。</p>
+            </div>
+          </header>
+          <div class="gallery-grid" id="galleryGrid">
+            <div class="gallery-skeleton" aria-hidden="true"></div>
+            <div class="gallery-skeleton" aria-hidden="true"></div>
+            <div class="gallery-skeleton" aria-hidden="true"></div>
+          </div>
+          <div class="gallery-tip">
+            <span class="tip-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1.1 1.4 1.2 2.4h5.6c.1-1 .5-1.8 1.2-2.4A6.5 6.5 0 0 0 12 3Z"/></svg>
+            </span>
+            <p><strong>读图提示</strong>相邻点之间的距离是 <span class="mono">2·sin(π/M)</span>。从 BPSK 到 8PSK，M 变大、最小距离变小，所以高谱效的代价是更低的噪声容限。</p>
+          </div>
+        </section>
+
+        <!-- ============================== 原理课堂 ============================== -->
+        <section class="section theory reveal" id="theory" data-section="theory" aria-labelledby="theoryTitle">
+          <header class="section-head">
+            <div>
+              <span class="kicker">03 · PRINCIPLES</span>
+              <h2 id="theoryTitle">从比特到判决，只需六步</h2>
+              <p>把 PSK 拆开看，它只做三件事：把比特变成相位，把相位变成波形，再在噪声中把相位找回来。</p>
+            </div>
+          </header>
+
+          <div class="theory-layout">
+            <ol class="theory-steps">
+              <li>
+                <span class="theory-num">01</span>
+                <div><h3>比特分组与格雷映射</h3><p>把串行比特流按 k = log<sub>2</sub>M 位分组，每组当作一个二进制标签 m。标签先转换为格雷码再对应相位，使相邻星座点之间只相差 1 个比特。</p><p class="theory-note">例如 8PSK 中标签 010 与 011 位于相邻相位，小噪声导致的误判通常只错 1 bit。</p></div>
+              </li>
+              <li>
+                <span class="theory-num">02</span>
+                <div><h3>映射到单位圆</h3><p>第 m 个相位索引对应复包络 d = e<sup>j2πm/M</sup>。所有星座点等能量分布，平均每符号能量 Es = 1。M 越大，圆周被切分得越细。</p><div class="inline-formula">d<sub>m</sub> = cos(2πm/M) + j·sin(2πm/M)</div></div>
+              </li>
+              <li>
+                <span class="theory-num">03</span>
+                <div><h3>矩形脉冲成形与载波搬移</h3><p>每个复包络保持一个符号周期 Ts，形成基带信号 d(t)。把它的实部乘到余弦载波上，就得到可在实际信道中传输的通带信号。</p><div class="inline-formula">s(t) = Re{ d(t) · e<sup>j2πf<sub>c</sub>t</sup> }</div></div>
+              </li>
+              <li>
+                <span class="theory-num">04</span>
+                <div><h3>AWGN 信道</h3><p>接收信号是发送波形与加性高斯白噪声之和。复基带噪声的每个实维度方差为 N<sub>0</sub>/2，其中 N<sub>0</sub> = Es / (Es/N<sub>0</sub>)；界面中的 SNR 统一指 Es/N<sub>0</sub>。</p><div class="inline-formula">r(t) = s(t) + n(t)，&nbsp; n<sub>I</sub>, n<sub>Q</sub> ~ N(0, N<sub>0</sub>/2)</div></div>
+              </li>
+              <li>
+                <span class="theory-num">05</span>
+                <div><h3>相干解调与积分清除</h3><p>接收端用同频同相的本地载波做相关运算，再在一个符号周期内积分平均，把通带波形还原成复基带符号。本实验假定理想载波同步。</p><div class="inline-formula">y<sub>m</sub> = (2/T<sub>s</sub>) ∫ r(t)·e<sup>−j2πf<sub>c</sub>t</sup> dt &nbsp; ⟶ &nbsp; d<sub>m</sub> + n<sub>m</sub></div></div>
+              </li>
+              <li>
+                <span class="theory-num">06</span>
+                <div><h3>最小距离判决与逆映射</h3><p>在全部 M 个理想星座点中寻找与接收符号欧氏距离最近的一个，将其相位索引按格雷码逆映射回 k 个比特，与发送比特逐位比较，得到误比特率 BER。</p><div class="inline-formula">m̂ = arg min<sub>m</sub> | y − d<sub>m</sub> |<sup>2</sup></div></div>
+              </li>
+            </ol>
+
+            <aside class="formula-panel" aria-label="关键公式">
+              <div class="formula-panel-head"><span class="formula-icon" aria-hidden="true">ƒ</span><div><h3>关键公式</h3><p>看懂理论曲线从哪来</p></div></div>
+
+              <div class="formula-block">
+                <span class="formula-tag">能量换算</span>
+                <div class="formula-main">E<sub>b</sub>/N<sub>0</sub> = E<sub>s</sub>/N<sub>0</sub> − 10·log<sub>10</sub>(k) <span>dB</span></div>
+                <p>每个符号包含 k bit，所以 Es = k·Eb。同样的符号信噪比下，高阶调制的每比特信噪比更低。</p>
+              </div>
+
+              <div class="formula-block">
+                <span class="formula-tag">BPSK · 精确解</span>
+                <div class="formula-main">BER = Q( √(2E<sub>b</sub>/N<sub>0</sub>) )</div>
+                <p>其中 Q(x) = ½·erfc(x/√2)。BPSK 只有两个反相点，理论误码率可以写成闭合精确式。</p>
+              </div>
+
+              <div class="formula-block">
+                <span class="formula-tag">M-PSK · 联合界</span>
+                <div class="formula-main">P<sub>b</sub> ≤ 1/(kM) · Σ<sub>m</sub>Σ<sub>m′≠m</sub> H<sub>mm′</sub> · Q(√(E<sub>s</sub>/N<sub>0</sub>(1−cos Δθ)))</div>
+                <p>H<sub>mm′</sub> 是两相位标签的汉明距离，Δθ 是两星座点之间的夹角。曲线图中 BPSK / QPSK / 8PSK 的理论线由上式计算。</p>
+              </div>
+
+              <div class="formula-callout">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 21 19.5H3z"/><path d="M12 9.5v4.5M12 17v.2"/></svg>
+                <p><strong>为什么实测曲线和理论点会有偏差？</strong>本页一次只仿真 24–96 个比特，误码事件是稀疏随机事件，单次结果不能代表长期统计。想验证曲线，可以增加比特数或做多次重复实验取平均。</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <footer class="page-footer">
+          <div class="footer-brand">
+            <span class="brand-mark small" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none"><defs><linearGradient id="footerBrandGrad" x1="1" y1="1" x2="39" y2="39" gradientUnits="userSpaceOnUse"><stop stop-color="#de6635"/><stop offset="1" stop-color="#b3496e"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="12" fill="url(#footerBrandGrad)"/><circle cx="20" cy="8.5" r="3.2" fill="#FFE3A9"/><circle cx="29.85" cy="25.75" r="2.6" fill="#FFD0DD"/><circle cx="10.15" cy="25.75" r="2.6" fill="white"/><circle cx="20" cy="20" r="2" fill="white"/></svg>
+            </span>
+            <span><strong>PSK Lab</strong><small>把通信原理，变成可以动手的实验。</small></span>
+          </div>
+          <p>Python · NumPy · Flask · Canvas 2D <span>不需要 GPU，也不需要云端。</span></p>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============================== 实验记录抽屉 ============================== -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="history-drawer" id="historyDrawer" role="dialog" aria-modal="true" aria-labelledby="historyTitle" aria-hidden="true">
+    <header class="drawer-head">
+      <div><span class="kicker">HISTORY</span><h2 id="historyTitle">实验记录</h2><p>仅保存在当前浏览器，最多保留最近 12 次。</p></div>
+      <button class="icon-btn" type="button" id="closeHistory" aria-label="关闭实验记录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="drawer-body" id="historyList"></div>
+    <footer class="drawer-foot">
+      <span>点击任意记录可载入参数并重跑。</span>
+      <button class="mini-btn danger" type="button" id="clearHistory">清空记录</button>
+    </footer>
+  </aside>
+
+  <!-- ============================== 源码模态框 ============================== -->
+  <div class="modal-backdrop" id="sourceModal" hidden>
+    <div class="source-modal" role="dialog" aria-modal="true" aria-labelledby="sourceTitle" tabindex="-1">
+      <header class="source-head">
+        <div class="source-title">
+          <span class="source-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>
+          </span>
+          <div><h2 id="sourceTitle">项目源码</h2><p>从 Flask 路由到 NumPy 数值内核，全部真实可读。</p></div>
+        </div>
+        <button class="icon-btn dark" type="button" id="closeSource" aria-label="关闭源码">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="source-body">
+        <nav class="source-tabs" id="sourceTabs" aria-label="源码文件"></nav>
+        <div class="source-code-wrap">
+          <div class="source-bar"><span id="sourcePath">psk_core.py</span><span id="sourceLabel">Python · 仿真内核</span><button class="mini-btn source-copy" type="button" id="copySource">复制代码</button></div>
+          <pre class="source-code" tabindex="0" aria-label="源码内容"><code id="sourceCode">正在读取源码…</code></pre>
+        </div>
+      </div>
+      <footer class="source-foot">
+        <span><i class="status-dot ok" aria-hidden="true"></i>运行中的同一份代码，没有隐藏的“演示模式”。</span>
+        <span class="mono">PSK Lab / Python 3.10+</span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="simStatus" role="status" aria-live="polite"></div>
+
+  <script id="bootstrap" type="application/json">{{ meta|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/hero.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>
